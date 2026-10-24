@@ -187,11 +187,17 @@
                         </div>
                         <div id="collapseCArray" class="collapse show">
                             <div class="card-body">
-                                <div class="output-box">
-                                    <button class="copy-button btn-with-icon" onclick="copyToClipboard('outputC', this)">
-                                        <span class="btn-icon" aria-hidden="true">&#x2398;</span>
-                                        <span class="btn-label">Copy</span>
-                                    </button>
+                                <div class="output-box hid-output-box">
+                                    <div class="output-actions hid-output-actions">
+                                        <button class="copy-button btn-with-icon hid-output-copy" onclick="copyToClipboard('outputC', this)">
+                                            <span class="btn-icon" aria-hidden="true">&#x2398;</span>
+                                            <span class="btn-label">Copy</span>
+                                        </button>
+                                        <button class="copy-button btn-with-icon hid-output-save" onclick="saveOutput('outputC', 'hid_report_descriptor.c')">
+                                            <span class="btn-icon" aria-hidden="true">&#x1F4BE;</span>
+                                            <span class="btn-label">Save</span>
+                                        </button>
+                                    </div>
                                     <pre id="outputC" class="code-output">// Click Generate to create HID Report Descriptor</pre>
                                 </div>
                             </div>
@@ -209,7 +215,19 @@
                         </div>
                         <div id="collapseHexFormat" class="collapse show">
                             <div class="card-body">
-                                <pre id="outputHex" class="code-output">// Click Generate to create HID Report Descriptor</pre>
+                                <div class="output-box hid-output-box">
+                                    <div class="output-actions hid-output-actions">
+                                        <button class="copy-button btn-with-icon hid-output-copy" onclick="copyToClipboard('outputHex', this)">
+                                            <span class="btn-icon" aria-hidden="true">&#x2398;</span>
+                                            <span class="btn-label">Copy</span>
+                                        </button>
+                                        <button class="copy-button btn-with-icon hid-output-save" onclick="saveOutput('outputHex', 'hid_report_descriptor.hex')">
+                                            <span class="btn-icon" aria-hidden="true">&#x1F4BE;</span>
+                                            <span class="btn-label">Save</span>
+                                        </button>
+                                    </div>
+                                    <pre id="outputHex" class="code-output">// Click Generate to create HID Report Descriptor</pre>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -225,7 +243,19 @@
                         </div>
                         <div id="collapseReadableFormat" class="collapse show">
                             <div class="card-body">
-                                <pre id="outputReadable" class="code-output">// Click Generate to create HID Report Descriptor</pre>
+                                <div class="output-box hid-output-box">
+                                    <div class="output-actions hid-output-actions">
+                                        <button class="copy-button btn-with-icon hid-output-copy" onclick="copyToClipboard('outputReadable', this)">
+                                            <span class="btn-icon" aria-hidden="true">&#x2398;</span>
+                                            <span class="btn-label">Copy</span>
+                                        </button>
+                                        <button class="copy-button btn-with-icon hid-output-save" onclick="saveOutput('outputReadable', 'hid_report_descriptor_readable.txt')">
+                                            <span class="btn-icon" aria-hidden="true">&#x1F4BE;</span>
+                                            <span class="btn-label">Save</span>
+                                        </button>
+                                    </div>
+                                    <pre id="outputReadable" class="code-output">// Click Generate to create HID Report Descriptor</pre>
+                                </div>
                             </div>
                         </div>
                     </div>

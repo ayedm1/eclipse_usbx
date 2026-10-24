@@ -260,6 +260,43 @@ button {
     position: static;
 }
 
+.hid-output-actions {
+    top: 10px;
+    right: 10px;
+    gap: 5px;
+}
+
+.hid-output-box {
+    position: relative;
+}
+
+.hid-output-actions .copy-button {
+    min-width: 76px;
+    min-height: 30px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+    font-size: 0.72em;
+    font-weight: 700;
+}
+
+.hid-output-actions .hid-output-copy {
+    background: #667eea;
+}
+
+.hid-output-actions .hid-output-save {
+    background: #4f9d69;
+}
+
+.hid-output-actions .hid-output-save:hover {
+    background: #3f8356;
+}
+
+.hid-output-actions .copy-button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
 .field-note {
     margin: 0;
     font-size: 0.85em;
@@ -955,4 +992,3 @@ button {
         flex: 1 1 auto;
     }
 }
-

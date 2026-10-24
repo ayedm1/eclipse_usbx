@@ -319,14 +319,14 @@ const TEMPLATES = {
 };
 
 const TEMPLATE_FILE_MAP = {
-    'custom': 'Custom.json',
-    'mouse': 'mouse_boot.json',
-    'mouse-absolute': 'mouse_absolute.json',
-    'keyboard': 'keyboard.json',
-    'gamepad': 'game_pad.json',
-    'joystick': 'Joystick.json',
-    'consumer': 'Consumer.json',
-    'vendor': 'Vendor_specific.json'
+    'custom': 'usb_hid_report_descriptor_custom.json',
+    'mouse': 'usb_hid_report_descriptor_mouse_boot.json',
+    'mouse-absolute': 'usb_hid_report_descriptor_mouse_absolute.json',
+    'keyboard': 'usb_hid_report_descriptor_keyboard.json',
+    'gamepad': 'usb_hid_report_descriptor_game_pad.json',
+    'joystick': 'usb_hid_report_descriptor_Joystick.json',
+    'consumer': 'usb_hid_report_descriptor_consumer.json',
+    'vendor': 'usb_hid_report_descriptor_vendor_specific.json'
 };
 
 // Tag name to tag code mapping
@@ -383,7 +383,7 @@ async function loadTemplateFromJson(deviceType) {
         return templateCache[deviceType];
     }
 
-    const response = await fetch(`hid_report_descriptor_template/${fileName}`, {
+    const response = await fetch(`template/${fileName}`, {
         cache: 'no-cache'
     });
 
@@ -756,6 +756,23 @@ function copyToClipboard(elementId, buttonElement) {
     }).catch(err => {
         console.error('Failed to copy:', err);
     });
+}
+
+function saveOutput(elementId, filename) {
+    const element = document.getElementById(elementId);
+    if (!element) {
+        return;
+    }
+
+    const blob = new Blob([element.textContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 }
 
 // Save descriptor as JSON
