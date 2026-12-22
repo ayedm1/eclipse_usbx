@@ -37,7 +37,16 @@ jobs:
       fail-fast: false
       matrix:
         component:
-          - core
+          - core-dcd-sim-slave
+          - core-device-class-dpump
+          - core-device-stack
+          - core-hcd-sim-host
+          - core-host-class-dpump
+          - core-host-stack
+          - core-system
+          - core-trace
+          - core-utility
+          - core-shared
           - device-audio
           - device-ccid
           - device-cdc-acm
@@ -76,6 +85,18 @@ jobs:
       - name: Set CodeQL component scope
         run: |
           case '${{ matrix.component }}' in
+            core-shared)
+              printf 'paths:\n  - common/core/inc/ux_api.h\n  - common/core/inc/ux_class_audio10.h\n  - common/core/inc/ux_class_audio20.h\n  - common/core/inc/ux_user_sample.h\n' > codeql-config.yml
+              ;;
+            core-trace)
+              printf 'paths:\n  - common/core/src/ux_trace_*.c\n  - common/core/inc/ux_system.h\n  - common/core/inc/ux_api.h\n' > codeql-config.yml
+              ;;
+            core-*)
+              core_group="${{ matrix.component }}"
+              core_group="${core_group#core-}"
+              core_group="$(printf '%s' "$core_group" | tr '-' '_')"
+              printf 'paths:\n  - common/core/src/ux_%s_*.c\n  - common/core/inc/ux_%s.h\n' "$core_group" "$core_group" > codeql-config.yml
+              ;;
             device-*|host-*)
               class_type="${{ matrix.component }}"
               class_type="${class_type%%-*}"
