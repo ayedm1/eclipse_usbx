@@ -1,0 +1,67 @@
+name: USBX Code Size Comment
+
+on:
+  workflow_run:
+    workflows: ["USBX Code Size"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: usbx-code-size-comment-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out trusted comment renderer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download comparison artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name code-size-report --dir code-size-report
+
+      - name: Render and update pull request comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          event = json.loads(Path(os.environ["EVENT_PATH"]).read_text())
+          pull_requests = event["workflow_run"].get("pull_requests", [])
+          if len(pull_requests) != 1 or not isinstance(pull_requests[0].get("number"), int):
+              raise SystemExit("Expected exactly one pull request for the completed code-size run.")
+          number = pull_requests[0]["number"]
+          subprocess.run(
+              ["python3", "scripts/post_code_size.py",
+               "code-size-report/code-size.json", "code-size-comment.md"],
+              check=True,
+          )
+          marker = "<!-- usbx-code-size -->"
+          existing = subprocess.run(
+              ["gh", "api", "--paginate",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{number}/comments",
+               "--jq",
+               f'.[] | select(.user.login == "github-actions[bot]" and (.body | contains("{marker}"))) | .id'],
+              check=True, capture_output=True, text=True,
+          ).stdout.splitlines()
+          if existing:
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/comments/{existing[-1]}"
+              command = ["gh", "api", "--method", "PATCH", endpoint, "-F", f"body=@code-size-comment.md"]
+          else:
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{number}/comments"
+              command = ["gh", "api", "--method", "POST", endpoint, "-F", f"body=@code-size-comment.md"]
+          subprocess.run(command, check=True)
+          PY
