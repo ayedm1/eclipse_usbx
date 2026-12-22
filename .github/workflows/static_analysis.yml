@@ -31,89 +31,17 @@ permissions:
 
 jobs:
   codeql:
-    name: CodeQL / ${{ matrix.component }}
+    name: CodeQL / USBX
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        component:
-          - core-dcd-sim-slave
-          - core-device-class-dpump
-          - core-device-stack
-          - core-hcd-sim-host
-          - core-host-class-dpump
-          - core-host-stack
-          - core-system
-          - core-trace
-          - core-utility
-          - core-shared
-          - device-audio
-          - device-ccid
-          - device-cdc-acm
-          - device-cdc-ecm
-          - device-dfu
-          - device-hid
-          - device-pima
-          - device-printer
-          - device-rndis
-          - device-storage
-          - device-video
-          - host-asix
-          - host-audio
-          - host-cdc-acm
-          - host-cdc-ecm
-          - host-gser
-          - host-hid
-          - host-hub
-          - host-pima
-          - host-printer
-          - host-prolific
-          - host-storage
-          - host-swar
-          - host-video
-          - controller-ehci
-          - controller-ohci
-          - usbx_network
-          - usbx_pictbridge
     concurrency:
-      group: static-analysis-${{ github.ref }}-${{ matrix.component }}
+      group: static-analysis-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - name: Check out USBX
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set CodeQL component scope
-        run: |
-          case '${{ matrix.component }}' in
-            core-shared)
-              printf 'paths:\n  - common/core/inc/ux_api.h\n  - common/core/inc/ux_class_audio10.h\n  - common/core/inc/ux_class_audio20.h\n  - common/core/inc/ux_user_sample.h\n' > codeql-config.yml
-              ;;
-            core-trace)
-              printf 'paths:\n  - common/core/src/ux_trace_*.c\n  - common/core/inc/ux_system.h\n  - common/core/inc/ux_api.h\n' > codeql-config.yml
-              ;;
-            core-*)
-              core_group="${{ matrix.component }}"
-              core_group="${core_group#core-}"
-              core_group="$(printf '%s' "$core_group" | tr '-' '_')"
-              printf 'paths:\n  - common/core/src/ux_%s_*.c\n  - common/core/inc/ux_%s.h\n' "$core_group" "$core_group" > codeql-config.yml
-              ;;
-            device-*|host-*)
-              class_type="${{ matrix.component }}"
-              class_type="${class_type%%-*}"
-              class_name="${{ matrix.component }}"
-              class_name="${class_name#*-}"
-              class_name="$(printf '%s' "$class_name" | tr '-' '_')"
-              printf 'paths:\n  - common/usbx_%s_classes/src/ux_%s_class_%s*.c\n  - common/usbx_%s_classes/inc/ux_%s_class_%s*.h\n' "$class_type" "$class_type" "$class_name" "$class_type" "$class_type" "$class_name" > codeql-config.yml
-              ;;
-            controller-*)
-              controller="${{ matrix.component }}"
-              controller="${controller#controller-}"
-              printf 'paths:\n  - common/usbx_host_controllers/src/ux_hcd_%s_*.c\n  - common/usbx_host_controllers/inc/ux_hcd_%s.h\n' "$controller" "$controller" > codeql-config.yml
-              ;;
-            *)
-              printf 'paths:\n  - common/%s/**\n' '${{ matrix.component }}' > codeql-config.yml
-              ;;
-          esac
+      - name: Set CodeQL analysis scope
+        run: printf 'paths:\n  - common/**\n' > codeql-config.yml
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
@@ -132,7 +60,7 @@ jobs:
         id: analyze
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
-          category: CodeQL-${{ matrix.component }}
+          category: CodeQL-USBX
           upload: false
 
       - name: Upload SARIF
@@ -140,4 +68,169 @@ jobs:
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: ${{ steps.analyze.outputs.sarif-output }}
-          category: CodeQL-${{ matrix.component }}
+          category: CodeQL-USBX
+
+      - name: Generate Markdown report
+        env:
+          SARIF_FILE: ${{ steps.analyze.outputs.sarif-output }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from collections import Counter
+          from pathlib import Path
+          from urllib.parse import unquote
+
+          sarif_file = os.environ.get("SARIF_FILE")
+          if not sarif_file or not Path(sarif_file).is_file():
+              raise SystemExit("CodeQL did not produce the expected SARIF file.")
+
+          sarif = json.loads(Path(sarif_file).read_text(encoding="utf-8"))
+          findings = []
+          severity_order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 4}
+
+          def severity_for(result, rule):
+              result_properties = result.get("properties", {})
+              rule_properties = rule.get("properties", {})
+              score = result_properties.get(
+                  "security-severity", rule_properties.get("security-severity")
+              )
+              if score is not None:
+                  try:
+                      score = float(score)
+                      if score >= 9:
+                          return "Critical"
+                      if score >= 7:
+                          return "High"
+                      if score >= 4:
+                          return "Medium"
+                      if score > 0:
+                          return "Low"
+                  except (TypeError, ValueError):
+                      pass
+              level = result.get("level", "none")
+              return {"error": "High", "warning": "Medium", "note": "Low"}.get(
+                  level, "Info"
+              )
+
+          def component_for(path):
+              components = (
+                  ("common/core/", "Core"),
+                  ("common/usbx_device_classes/", "Device classes"),
+                  ("common/usbx_host_classes/", "Host classes"),
+                  ("common/usbx_host_controllers/", "Host controllers"),
+                  ("common/usbx_network/", "Network"),
+                  ("common/usbx_pictbridge/", "PictBridge"),
+              )
+              for prefix, name in components:
+                  if path.startswith(prefix):
+                      return name
+              return "Other"
+
+          for run in sarif.get("runs", []):
+              rules = {
+                  rule.get("id"): rule
+                  for rule in run.get("tool", {}).get("driver", {}).get("rules", [])
+              }
+              for result in run.get("results", []):
+                  rule_id = result.get("ruleId", "unknown")
+                  location = ""
+                  artifact_path = ""
+                  locations = result.get("locations", [])
+                  if locations:
+                      physical = locations[0].get("physicalLocation", {})
+                      artifact = physical.get("artifactLocation", {}).get("uri", "")
+                      line = physical.get("region", {}).get("startLine")
+                      artifact_path = unquote(artifact)
+                      location = artifact_path
+                      if line:
+                          location += ":" + str(line)
+                  message = result.get("message", {}).get("text") or result.get(
+                      "message", {}
+                  ).get("markdown", "")
+                  message = " ".join(message.split()).replace("|", "\\|")
+                  findings.append(
+                      {
+                          "component": component_for(artifact_path),
+                          "severity": severity_for(result, rules.get(rule_id, {})),
+                          "rule": rule_id.replace("|", "\\|"),
+                          "location": location.replace("|", "\\|"),
+                          "message": message,
+                      }
+                  )
+
+          findings.sort(
+              key=lambda item: (
+                  severity_order[item["severity"]],
+                  item["component"],
+                  item["location"],
+                  item["rule"],
+              )
+          )
+          by_component = Counter(item["component"] for item in findings)
+          by_severity = Counter(item["severity"] for item in findings)
+
+          lines = [
+              "# USBX CodeQL Static Analysis Report",
+              "",
+              f"- Run: {os.environ['GITHUB_RUN_NUMBER']}",
+              f"- Commit: `{os.environ['GITHUB_SHA']}`",
+              f"- Total findings: **{len(findings)}**",
+              "",
+              "## Findings by component",
+              "",
+              "| Component | Findings |",
+              "| --- | ---: |",
+          ]
+          if by_component:
+              lines.extend(
+                  f"| {component} | {count} |"
+                  for component, count in sorted(by_component.items())
+              )
+          else:
+              lines.append("| None | 0 |")
+
+          lines.extend(
+              [
+                  "",
+                  "## Findings by severity",
+                  "",
+                  "| Severity | Findings |",
+                  "| --- | ---: |",
+              ]
+          )
+          lines.extend(
+              f"| {severity} | {by_severity.get(severity, 0)} |"
+              for severity in severity_order
+          )
+          lines.extend(["", "## Findings", ""])
+          if findings:
+              lines.extend(
+                  [
+                      "| Severity | Component | Rule | Location | Message |",
+                      "| --- | --- | --- | --- | --- |",
+                  ]
+              )
+              for item in findings[:100]:
+                  lines.append(
+                      "| {severity} | {component} | `{rule}` | {location} | {message} |".format(
+                          **item
+                      )
+                  )
+              if len(findings) > 100:
+                  lines.extend(
+                      [
+                          "",
+                          f"Showing the first 100 of {len(findings)} findings; see the CodeQL alerts for the complete results.",
+                      ]
+                  )
+          else:
+              lines.append("No findings.")
+
+          report = "\n".join(lines) + "\n"
+          Path("codeql-report.md").write_text(report, encoding="utf-8")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(report)
+          PY
