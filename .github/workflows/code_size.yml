@@ -1,0 +1,49 @@
+name: USBX Code Size
+
+on:
+  pull_request:
+
+concurrency:
+  group: usbx-code-size-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+
+      - name: Check out pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pull-request
+
+      - name: Install build dependencies
+        run: pull-request/scripts/install.sh
+
+      - name: Build baseline profiles
+        working-directory: baseline
+        run: scripts/build.sh all
+
+      - name: Build pull request profiles
+        working-directory: pull-request
+        run: scripts/build.sh all
+
+      - name: Compare object sizes
+        run: python3 pull-request/scripts/code_size.py baseline pull-request code-size.json
+
+      - name: Upload comparison
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: code-size-report
+          path: code-size.json
+          if-no-files-found: error
+          retention-days: 7

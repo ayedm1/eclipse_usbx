@@ -32,6 +32,14 @@ workflow. Build and test output names the exact selection. JUnit files, test log
 and `build/results.txt` report actual counts and elapsed test times. The generic
 profile's single CTest case is a build-only placeholder, not a functional USB test.
 
+Pull requests also receive a code-size comment comparing USBX object sections
+from each matching Linux regression profile against the PR base commit. Flash is
+estimated as `.text + .rodata + .data`; RAM as `.data + .bss`. These unlinked
+host-GCC object sizes help identify changes, but are approximate and are not
+representative of a particular embedded target, linker script or firmware image.
+The comparison build runs without write permissions; a separate workflow posts
+its validated report.
+
 Every selected profile is instrumented when `TX_COVERAGE=ON`, including the generic
 build. Raw JSON, Cobertura XML and HTML use one inclusion policy: all compiled C
 sources matching `common/*/src/*.c`. Host controllers, simulators, optional classes
