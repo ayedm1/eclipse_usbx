@@ -1060,6 +1060,25 @@ const CDC_RNDIS_DESC_SCHEMA = {
 const CDC_ECM_DESC_SCHEMA = {
     fields: [
         {
+            id: 'ecmIInterface',
+            label: 'Interface String Index (iInterface)',
+            help: 'String index for the CDC ECM Control interface, 0 = no string',
+            type: 'number',
+            format: 'number',
+            default: 0,
+            min: 0,
+            max: 255
+        },
+        {
+            id: 'ecmInterfaceString',
+            label: 'Interface String',
+            help: 'String descriptor text for the CDC ECM control interface (used when iInterface != 0)',
+            type: 'text',
+            format: 'string',
+            default: 'CDC ECM control interface',
+            placeholder: 'e.g., CDC ECM control interface'
+        },
+        {
             id: 'ecmBcdCDC',
             label: 'CDC Specification Release (bcdCDC)',
             help: 'CDC specification version in BCD.',
@@ -1111,6 +1130,25 @@ const CDC_ECM_DESC_SCHEMA = {
             default: 0,
             min: 0,
             max: 255
+        },
+        {
+            id: 'ecmDataIInterface',
+            label: 'Data Interface String Index (iInterface)',
+            help: 'String index for the CDC ECM Data interface, 0 = no string',
+            type: 'number',
+            format: 'number',
+            default: 0,
+            min: 0,
+            max: 255
+        },
+        {
+            id: 'ecmDataInterfaceString',
+            label: 'Data Interface String',
+            help: 'String descriptor text for the CDC ECM data interface (used when iInterface != 0)',
+            type: 'text',
+            format: 'string',
+            default: 'CDC ECM data interface',
+            placeholder: 'e.g., CDC ECM data interface'
         }
     ]
 };
@@ -2643,7 +2681,9 @@ function validateUniqueStringIndexes(values, configValues) {
     registerClassIndexes('class-video', 'class-num-video', readVideoConfigValues, 'videoIInterface', 'iInterface Video');
     registerClassIndexes('class-mtp', 'class-num-mtp', readMTPConfigValues, 'mtpIInterface', 'iInterface MTP');
     registerClassIndexes('class-ptp', 'class-num-ptp', readPTPConfigValues, 'ptpIInterface', 'iInterface PTP');
+    registerClassIndexes('class-ecm', 'class-num-ecm', readECMConfigValues, 'ecmIInterface', 'iInterface ECM Control');
     registerClassIndexes('class-ecm', 'class-num-ecm', readECMConfigValues, 'ecmMacStringIndex', 'iMACAddress ECM');
+    registerClassIndexes('class-ecm', 'class-num-ecm', readECMConfigValues, 'ecmDataIInterface', 'iInterface ECM Data');
     registerClassIndexes('class-audio', 'class-num-audio', readAudioConfigValues, 'audioAcIInterface', 'iInterface Audio AC');
     registerClassIndexes('class-audio', 'class-num-audio', readAudioConfigValues, 'audioAsIInterface', 'iInterface Audio AS');
 
@@ -2749,6 +2789,8 @@ function appendCDCNetworkingDescriptors(descriptor, commentsList, options) {
         bulkOutEndpoint,
         bulkOutMaxPacket,
         bulkOutInterval,
+        controlInterfaceStringIndex = 0,
+        dataInterfaceStringIndex = 0,
         tagPrefix,
         includeCallMgmt,
         includeAcm,
@@ -2765,7 +2807,7 @@ function appendCDCNetworkingDescriptors(descriptor, commentsList, options) {
         0x02,
         subclass,
         protocol,
-        0x00
+        controlInterfaceStringIndex & 0xFF
     ];
     descriptor.push(...commInterfaceDescriptor);
     ['bLength', 'bDescriptorType', 'bInterfaceNumber', 'bAlternateSetting', 'bNumEndpoints', 'bInterfaceClass', 'bInterfaceSubClass', 'bInterfaceProtocol', 'iInterface']
@@ -2861,7 +2903,7 @@ function appendCDCNetworkingDescriptors(descriptor, commentsList, options) {
         0x0A,
         0x00,
         0x00,
-        0x00
+        dataInterfaceStringIndex & 0xFF
     ];
     descriptor.push(...dataInterfaceDescriptor);
     ['bLength', 'bDescriptorType', 'bInterfaceNumber', 'bAlternateSetting', 'bNumEndpoints', 'bInterfaceClass', 'bInterfaceSubClass', 'bInterfaceProtocol', 'iInterface']
@@ -3135,6 +3177,16 @@ function buildActiveStringDescriptors(values, configValues) {
             const v = readCDCConfigValues(i);
             appendIfActive(v.cdcIInterface, v.cdcInterfaceString, `Interface CDC ACM-${i}`, `cdc-config-${i}-languageIdDisplay`);
             appendIfActive(v.cdcDataIInterface, v.cdcDataInterfaceString, `Interface CDC ACM Data-${i}`, `cdc-config-${i}-data-languageIdDisplay`);
+        }
+    }
+
+    const ecmCb = document.getElementById('class-ecm');
+    if (ecmCb && ecmCb.checked) {
+        const n = parseInt((document.getElementById('class-num-ecm') || {}).value) || 1;
+        for (let i = 1; i <= n; i++) {
+            const v = readECMConfigValues(i);
+            appendIfActive(v.ecmIInterface, v.ecmInterfaceString, `Interface CDC ECM Control-${i}`, `ecm-config-${i}-languageIdDisplay`);
+            appendIfActive(v.ecmDataIInterface, v.ecmDataInterfaceString, `Interface CDC ECM Data-${i}`, `ecm-config-${i}-data-languageIdDisplay`);
         }
     }
 
@@ -4415,6 +4467,16 @@ function renderCArray(descriptor, customComments) {
             const cdcStrValues = readCDCConfigValues(i);
             appendInterfaceString(cdcStrValues.cdcIInterface, cdcStrValues.cdcInterfaceString, `Interface CDC ACM-${i}`, `cdc-config-${i}-languageIdDisplay`);
             appendInterfaceString(cdcStrValues.cdcDataIInterface, cdcStrValues.cdcDataInterfaceString, `Interface CDC ACM Data-${i}`, `cdc-config-${i}-data-languageIdDisplay`);
+        }
+    }
+
+    const ecmCheckboxStr = document.getElementById('class-ecm');
+    if (ecmCheckboxStr && ecmCheckboxStr.checked) {
+        const classNumber = parseInt((document.getElementById('class-num-ecm') || {}).value) || 1;
+        for (let i = 1; i <= classNumber; i++) {
+            const ecmStrValues = readECMConfigValues(i);
+            appendInterfaceString(ecmStrValues.ecmIInterface, ecmStrValues.ecmInterfaceString, `Interface CDC ECM Control-${i}`, `ecm-config-${i}-languageIdDisplay`);
+            appendInterfaceString(ecmStrValues.ecmDataIInterface, ecmStrValues.ecmDataInterfaceString, `Interface CDC ECM Data-${i}`, `ecm-config-${i}-data-languageIdDisplay`);
         }
     }
 
@@ -5707,6 +5769,8 @@ function buildHighSpeedDescriptor() {
                     includeCallMgmt: false,
                     includeAcm: false,
                     includeEthernet: true,
+                    controlInterfaceStringIndex: ecmConfig.ecmIInterface,
+                    dataInterfaceStringIndex: ecmConfig.ecmDataIInterface,
                     ethernet: {
                         macStringIndex: ecmConfig.ecmMacStringIndex,
                         maxSegmentSize: ecmConfig.ecmMaxSegmentSize,
@@ -8325,6 +8389,8 @@ function generateDescriptor() {
                     includeCallMgmt: false,
                     includeAcm: false,
                     includeEthernet: true,
+                    controlInterfaceStringIndex: ecmConfig.ecmIInterface,
+                    dataInterfaceStringIndex: ecmConfig.ecmDataIInterface,
                     ethernet: {
                         macStringIndex: ecmConfig.ecmMacStringIndex,
                         maxSegmentSize: ecmConfig.ecmMaxSegmentSize,
@@ -9902,7 +9968,7 @@ function readCDCBulkOutValuesHS(instanceNum) {
     return values;
 }
 
-function renderCDCNetworkConfigFields(prefix, schema, instanceNum) {
+function renderCDCNetworkConfigFields(prefix, schema, instanceNum, fieldGroups = null) {
     const fieldsForTemplate = schema.fields.map((field) => ({
         ...field,
         id: `${prefix}-config-${instanceNum}-${field.id}`,
@@ -9912,11 +9978,43 @@ function renderCDCNetworkConfigFields(prefix, schema, instanceNum) {
         hasMax: typeof field.max === 'number'
     }));
 
-    const html = templates.field({ fields: fieldsForTemplate });
     const target = document.getElementById(`${prefix}-config-fields-${instanceNum}`);
-    if (target) {
-        target.innerHTML = html;
+    if (!target) {
+        return;
     }
+
+    if (!fieldGroups) {
+        target.innerHTML = templates.field({ fields: fieldsForTemplate });
+        return;
+    }
+
+    target.innerHTML = fieldGroups.map((group) => `
+        <div class="card" style="margin-bottom: 15px;">
+            <div class="card-header">
+                <h3 class="mb-0">
+                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${prefix.toUpperCase()}Config${group.id}${instanceNum}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                        ${group.title}
+                    </button>
+                </h3>
+            </div>
+            <div id="collapse${prefix.toUpperCase()}Config${group.id}${instanceNum}" class="collapse">
+                <div class="card-body">
+                    <div id="${prefix}-config-group-${group.id}-fields-${instanceNum}"></div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+
+    fieldGroups.forEach((group) => {
+        const groupTarget = document.getElementById(`${prefix}-config-group-${group.id}-fields-${instanceNum}`);
+        if (groupTarget) {
+            groupTarget.innerHTML = templates.field({
+                fields: fieldsForTemplate.filter((field) =>
+                    group.fieldIds.some((fieldId) => field.id.endsWith(`-${fieldId}`))
+                )
+            });
+        }
+    });
 }
 
 function renderCDCNetworkNotifyFieldsFS(prefix, instanceNum) {
@@ -10373,11 +10471,15 @@ function readRNDISBulkOutValuesHS(instanceNum) {
 function readECMConfigValues(instanceNum) {
     const rawValues = readCDCNetworkConfigValues('ecm', CDC_ECM_DESC_SCHEMA, instanceNum);
     const values = {};
+    values.ecmIInterface = parseNumberValue(rawValues.ecmIInterface || 0, { id: 'ecmIInterface', min: 0, max: 255, default: 0 });
+    values.ecmInterfaceString = rawValues.ecmInterfaceString;
     values.ecmBcdCDC = rawValues.ecmBcdCDC;
     values.ecmMacStringIndex = parseNumberValue(rawValues.ecmMacStringIndex || 4, { id: 'ecmMacStringIndex', min: 0, max: 255, default: 4 });
     values.ecmMaxSegmentSize = parseNumberValue(rawValues.ecmMaxSegmentSize || 1514, { id: 'ecmMaxSegmentSize', min: 64, max: 65535, default: 1514 });
     values.ecmNumMcFilters = parseNumberValue(rawValues.ecmNumMcFilters || 0, { id: 'ecmNumMcFilters', min: 0, max: 65535, default: 0 });
     values.ecmNumPowerFilters = parseNumberValue(rawValues.ecmNumPowerFilters || 0, { id: 'ecmNumPowerFilters', min: 0, max: 255, default: 0 });
+    values.ecmDataIInterface = parseNumberValue(rawValues.ecmDataIInterface || 0, { id: 'ecmDataIInterface', min: 0, max: 255, default: 0 });
+    values.ecmDataInterfaceString = rawValues.ecmDataInterfaceString;
     return values;
 }
 
@@ -11605,6 +11707,16 @@ function renderHIDDescriptorFields() {
                 </div>
                 <div id="collapseHIDInstance${i}" class="collapse">
                     <div class="card-body">
+                        <div class="card" style="margin-bottom: 15px;">
+                            <div class="card-header">
+                                <h3 class="mb-0">
+                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseHIDInterfaceConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                        HID Interface Configuration
+                                    </button>
+                                </h3>
+                            </div>
+                            <div id="collapseHIDInterfaceConfig${i}" class="collapse">
+                                <div class="card-body">
                         <!-- Interface Descriptor Card -->
                         <div class="card" style="margin-bottom: 15px;">
                             <div class="card-header">
@@ -11733,6 +11845,9 @@ function renderHIDDescriptorFields() {
                             </div>
                         </div>
                     </div>
+                                </div>
+                            </div>
+                        </div>
                 </div>
             </div>
         `;
@@ -11828,6 +11943,16 @@ function renderMassStorageDescriptorFields() {
                 </div>
                 <div id="collapseMSCInstance${i}" class="collapse">
                     <div class="card-body">
+                        <div class="card" style="margin-bottom: 15px;">
+                            <div class="card-header">
+                                <h3 class="mb-0">
+                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseMSCInterfaceConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                        Mass Storage Interface Configuration
+                                    </button>
+                                </h3>
+                            </div>
+                            <div id="collapseMSCInterfaceConfig${i}" class="collapse">
+                                <div class="card-body">
                         <!-- Mass Storage Interface Descriptor Card -->
                         <div class="card" style="margin-bottom: 15px;">
                             <div class="card-header">
@@ -11884,9 +12009,9 @@ function renderMassStorageDescriptorFields() {
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            </div>
-                        </div>
+                                            </div>
+                                        </div>
+                                    </div>
 
                         <!-- Bulk OUT Endpoint Descriptor Card -->
                         <div class="card" style="margin-bottom: 15px;">
@@ -11925,6 +12050,9 @@ function renderMassStorageDescriptorFields() {
                                         <div id="collapseMSCBulkOutHS${i}" class="collapse">
                                             <div class="card-body">
                                                 <div id="msc-bulk-out-hs-fields-${i}"></div>
+                                            </div>
+                                        </div>
+                                    </div>
                                             </div>
                                         </div>
                                     </div>
@@ -13023,60 +13151,72 @@ function renderCDCACMDescriptorFields() {
                 </div>
                 <div id="collapseCDCInstance${i}" class="collapse">
                     <div class="card-body">
-                        <!-- CDC ACM Configuration Card -->
                         <div class="card" style="margin-bottom: 15px;">
                             <div class="card-header">
                                 <h3 class="mb-0">
-                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        Control Interface Descriptor
+                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCControlConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                        Control Interface Configuration
                                     </button>
                                 </h3>
                             </div>
-                            <div id="collapseCDCConfig${i}" class="collapse">
+                            <div id="collapseCDCControlConfig${i}" class="collapse">
                                 <div class="card-body">
-                                    <div id="cdc-config-fields-${i}"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        ${[
-                            ['Header', 'header'],
-                            ['Call Management', 'call-mgmt'],
-                            ['Abstract Control Management', 'acm'],
-                            ['Union', 'union']
-                        ].map(([title, key]) => `
-                        <div class="card" style="margin-bottom: 15px;">
-                            <div class="card-header">
-                                <h3 class="mb-0">
-                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCFunc-${key}-${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        ${title} Functional Descriptor
-                                    </button>
-                                </h3>
-                            </div>
-                            <div id="collapseCDCFunc-${key}-${i}" class="collapse">
-                                <div class="card-body">
-                                    <div id="cdc-func-${key}-fields-${i}"></div>
-                                </div>
-                            </div>
-                        </div>`).join('')}
-
-                        <div class="card" style="margin-bottom: 15px;">
-                            <div class="card-header">
-                                <h3 class="mb-0">
-                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCNotify${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        Notification Endpoint Descriptor
-                                    </button>
-                                </h3>
-                            </div>
-                            <div id="collapseCDCNotify${i}" class="collapse">
-                                <div class="card-body">
-                                    <div class="card" style="margin-bottom: 0;">
-                                        <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCNotifyFS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - Full Speed</button></h3></div>
-                                        <div id="collapseCDCNotifyFS${i}" class="collapse"><div class="card-body"><div id="cdc-notify-fs-fields-${i}"></div></div></div>
+                                    <div class="card" style="margin-bottom: 15px;">
+                                        <div class="card-header">
+                                            <h3 class="mb-0">
+                                                <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                                    Control Interface Descriptor
+                                                </button>
+                                            </h3>
+                                        </div>
+                                        <div id="collapseCDCConfig${i}" class="collapse">
+                                            <div class="card-body">
+                                                <div id="cdc-config-fields-${i}"></div>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};">
-                                        <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCNotifyHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div>
-                                        <div id="collapseCDCNotifyHS${i}" class="collapse"><div class="card-body"><div id="cdc-notify-hs-fields-${i}"></div></div></div>
+
+                                    ${[
+                                        ['Header', 'header'],
+                                        ['Call Management', 'call-mgmt'],
+                                        ['Abstract Control Management', 'acm'],
+                                        ['Union', 'union']
+                                    ].map(([title, key]) => `
+                                    <div class="card" style="margin-bottom: 15px;">
+                                        <div class="card-header">
+                                            <h3 class="mb-0">
+                                                <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCFunc-${key}-${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                                    ${title} Functional Descriptor
+                                                </button>
+                                            </h3>
+                                        </div>
+                                        <div id="collapseCDCFunc-${key}-${i}" class="collapse">
+                                            <div class="card-body">
+                                                <div id="cdc-func-${key}-fields-${i}"></div>
+                                            </div>
+                                        </div>
+                                    </div>`).join('')}
+
+                                    <div class="card" style="margin-bottom: 15px;">
+                                        <div class="card-header">
+                                            <h3 class="mb-0">
+                                                <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCNotify${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                                    Notification Endpoint Descriptor
+                                                </button>
+                                            </h3>
+                                        </div>
+                                        <div id="collapseCDCNotify${i}" class="collapse">
+                                            <div class="card-body">
+                                                <div class="card" style="margin-bottom: 0;">
+                                                    <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCNotifyFS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - Full Speed</button></h3></div>
+                                                    <div id="collapseCDCNotifyFS${i}" class="collapse"><div class="card-body"><div id="cdc-notify-fs-fields-${i}"></div></div></div>
+                                                </div>
+                                                <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};">
+                                                    <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCNotifyHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div>
+                                                    <div id="collapseCDCNotifyHS${i}" class="collapse"><div class="card-body"><div id="cdc-notify-hs-fields-${i}"></div></div></div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -13086,56 +13226,69 @@ function renderCDCACMDescriptorFields() {
                             <div class="card-header">
                                 <h3 class="mb-0">
                                     <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCDataIf${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        Data Interface Descriptor
+                                        Data Interface Configuration
                                     </button>
                                 </h3>
                             </div>
                             <div id="collapseCDCDataIf${i}" class="collapse">
                                 <div class="card-body">
-                                    <div id="cdc-data-if-fields-${i}"></div>
-                                </div>
-                            </div>
-                        </div>
+                                    <div class="card" style="margin-bottom: 15px;">
+                                        <div class="card-header">
+                                            <h3 class="mb-0">
+                                                <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCDataIfDescriptor${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                                    Data Interface Descriptor
+                                                </button>
+                                            </h3>
+                                        </div>
+                                        <div id="collapseCDCDataIfDescriptor${i}" class="collapse">
+                                            <div class="card-body">
+                                                <div id="cdc-data-if-fields-${i}"></div>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                        <div class="card" style="margin-bottom: 15px;">
-                            <div class="card-header">
-                                <h3 class="mb-0">
-                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkIn${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        Data Bulk IN Endpoint Descriptor
-                                    </button>
-                                </h3>
-                            </div>
-                            <div id="collapseCDCBulkIn${i}" class="collapse">
-                                <div class="card-body">
-                                    <div class="card" style="margin-bottom: 0;">
-                                        <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkInFS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - Full Speed</button></h3></div>
-                                        <div id="collapseCDCBulkInFS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-in-fs-fields-${i}"></div></div></div>
+                                    <div class="card" style="margin-bottom: 15px;">
+                                        <div class="card-header">
+                                            <h3 class="mb-0">
+                                                <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkIn${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                                    Data Bulk IN Endpoint Descriptor
+                                                </button>
+                                            </h3>
+                                        </div>
+                                        <div id="collapseCDCBulkIn${i}" class="collapse">
+                                            <div class="card-body">
+                                                <div class="card" style="margin-bottom: 0;">
+                                                    <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkInFS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - Full Speed</button></h3></div>
+                                                    <div id="collapseCDCBulkInFS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-in-fs-fields-${i}"></div></div></div>
+                                                </div>
+                                                <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};">
+                                                    <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkInHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div>
+                                                    <div id="collapseCDCBulkInHS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-in-hs-fields-${i}"></div></div></div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};">
-                                        <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkInHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div>
-                                        <div id="collapseCDCBulkInHS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-in-hs-fields-${i}"></div></div></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
-                        <div class="card" style="margin-bottom: 15px;">
-                            <div class="card-header">
-                                <h3 class="mb-0">
-                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkOut${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        Data Bulk OUT Endpoint Descriptor
-                                    </button>
-                                </h3>
-                            </div>
-                            <div id="collapseCDCBulkOut${i}" class="collapse">
-                                <div class="card-body">
-                                    <div class="card" style="margin-bottom: 0;">
-                                        <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkOutFS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - Full Speed</button></h3></div>
-                                        <div id="collapseCDCBulkOutFS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-out-fs-fields-${i}"></div></div></div>
-                                    </div>
-                                    <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};">
-                                        <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkOutHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div>
-                                        <div id="collapseCDCBulkOutHS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-out-hs-fields-${i}"></div></div></div>
+                                    <div class="card" style="margin-bottom: 15px;">
+                                        <div class="card-header">
+                                            <h3 class="mb-0">
+                                                <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkOut${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                                    Data Bulk OUT Endpoint Descriptor
+                                                </button>
+                                            </h3>
+                                        </div>
+                                        <div id="collapseCDCBulkOut${i}" class="collapse">
+                                            <div class="card-body">
+                                                <div class="card" style="margin-bottom: 0;">
+                                                    <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkOutFS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - Full Speed</button></h3></div>
+                                                    <div id="collapseCDCBulkOutFS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-out-fs-fields-${i}"></div></div></div>
+                                                </div>
+                                                <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};">
+                                                    <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapseCDCBulkOutHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div>
+                                                    <div id="collapseCDCBulkOutHS${i}" class="collapse"><div class="card-body"><div id="cdc-bulk-out-hs-fields-${i}"></div></div></div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -13197,60 +13350,76 @@ function renderCDCConfigFields(instanceNum) {
         unionTarget.innerHTML = '<p class="field-note">bMasterInterface is the Communication interface number and bSlaveInterface0 is the Data Interface Number (set in Call Management Functional). Both are assigned automatically.</p>';
     }
 
-    const setupStringGroup = (containerId, indexId, stringId, langPrefix, groupId) => {
-        const container = document.getElementById(containerId);
-        const indexEl = document.getElementById(`cdc-config-${instanceNum}-${indexId}`);
-        const stringEl = document.getElementById(`cdc-config-${instanceNum}-${stringId}`);
-        const indexGroup = indexEl ? indexEl.closest('.form-group') : null;
-        const stringGroup = stringEl ? stringEl.closest('.form-group') : null;
-        if (container && indexGroup && stringGroup) {
-            const langId = `cdc-config-${instanceNum}-${langPrefix}languageIdDisplay`;
-            const wrapper = document.createElement('div');
-            wrapper.className = 'string-field-group';
-            wrapper.id = `cdc-config-${instanceNum}-${groupId}`;
-            wrapper.innerHTML = `
-                <div class="string-field-group-title">Interface String (iInterface)</div>
-                <div class="string-field-grid">
-                    <div class="form-group string-language-group">
-                        <label for="${langId}">
-                            Language ID ${createInfoIcon('Select language when multiple language IDs are enabled')}
-                        </label>
-                        <select id="${langId}" class="interface-language-selector" data-instance="cdc-config-${instanceNum}${langPrefix ? '-data' : ''}"></select>
-                    </div>
+    setupInterfaceStringFieldGroup(
+        `cdc-config-fields-${instanceNum}`,
+        `cdc-config-${instanceNum}-cdcIInterface`,
+        `cdc-config-${instanceNum}-cdcInterfaceString`,
+        `cdc-config-${instanceNum}-languageIdDisplay`,
+        `cdc-config-${instanceNum}-string-group`,
+        `cdc-config-${instanceNum}`
+    );
+    setupInterfaceStringFieldGroup(
+        `cdc-data-if-fields-${instanceNum}`,
+        `cdc-config-${instanceNum}-cdcDataIInterface`,
+        `cdc-config-${instanceNum}-cdcDataInterfaceString`,
+        `cdc-config-${instanceNum}-data-languageIdDisplay`,
+        `cdc-config-${instanceNum}-data-string-group`,
+        `cdc-config-${instanceNum}-data`
+    );
+}
+
+function setupInterfaceStringFieldGroup(containerId, indexId, stringId, languageId, groupId, instanceKey) {
+    const container = document.getElementById(containerId);
+    const indexEl = document.getElementById(indexId);
+    const stringEl = document.getElementById(stringId);
+    const indexGroup = indexEl ? indexEl.closest('.form-group') : null;
+    const stringGroup = stringEl ? stringEl.closest('.form-group') : null;
+
+    if (container && indexGroup && stringGroup) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'string-field-group';
+        wrapper.id = groupId;
+        wrapper.innerHTML = `
+            <div class="string-field-group-title">Interface String (iInterface)</div>
+            <div class="string-field-grid">
+                <div class="form-group string-language-group">
+                    <label for="${languageId}">
+                        Language ID ${createInfoIcon('Select language when multiple language IDs are enabled')}
+                    </label>
+                    <select id="${languageId}" class="interface-language-selector" data-instance="${instanceKey}"></select>
                 </div>
-            `;
+            </div>
+        `;
 
-            const grid = wrapper.querySelector('.string-field-grid');
-            container.appendChild(wrapper);
-            grid.insertBefore(indexGroup, grid.firstChild);
-            grid.insertBefore(stringGroup, grid.querySelector('.string-language-group'));
+        const grid = wrapper.querySelector('.string-field-grid');
+        container.appendChild(wrapper);
+        grid.insertBefore(indexGroup, grid.firstChild);
+        grid.insertBefore(stringGroup, grid.querySelector('.string-language-group'));
 
-            setFormGroupLabel(indexGroup, 'Index', '0 = no string');
-            setFormGroupLabel(stringGroup, 'String', 'Interface string');
-            updateInterfaceLanguageSelectors();
+        setFormGroupLabel(indexGroup, 'Index', '0 = no string');
+        setFormGroupLabel(stringGroup, 'String', 'Interface string');
+        updateInterfaceLanguageSelectors();
+    }
+
+    const updateState = () => {
+        const languageEl = document.getElementById(languageId);
+        if (!indexEl || !stringEl) {
+            return;
         }
 
-        const updateState = () => {
-            const langEl = document.getElementById(`cdc-config-${instanceNum}-${langPrefix}languageIdDisplay`);
-            if (!indexEl || !stringEl) {
-                return;
-            }
-
-            const editable = (parseFloat(indexEl.value) || 0) !== 0;
-            stringEl.disabled = !editable;
-            if (langEl) {
-                langEl.dataset.lockedByIndex = editable ? 'false' : 'true';
-                langEl.disabled = !editable;
-            }
-        };
-        updateState();
-        if (indexEl) {
-            indexEl.addEventListener('change', updateState);
-            indexEl.addEventListener('input', updateState);
+        const editable = (parseFloat(indexEl.value) || 0) !== 0;
+        stringEl.disabled = !editable;
+        if (languageEl) {
+            languageEl.dataset.lockedByIndex = editable ? 'false' : 'true';
+            languageEl.disabled = !editable;
         }
     };
-    setupStringGroup(`cdc-config-fields-${instanceNum}`, 'cdcIInterface', 'cdcInterfaceString', '', 'string-group');
-    setupStringGroup(`cdc-data-if-fields-${instanceNum}`, 'cdcDataIInterface', 'cdcDataInterfaceString', 'data-', 'data-string-group');
+
+    updateState();
+    if (indexEl) {
+        indexEl.addEventListener('change', updateState);
+        indexEl.addEventListener('input', updateState);
+    }
 }
 
 function renderCDCNotifyFieldsFS(instanceNum) {
@@ -13585,7 +13754,7 @@ function renderCDCBulkOutFieldsHS(instanceNum) {
     }
 }
 
-function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, configSchema, prefix) {
+function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, configSchema, prefix, configFieldGroups = null) {
     const classNumberInput = document.getElementById(`class-num-${classId}`);
     const classNumber = parseInt(classNumberInput.value) || 1;
     const isHighSpeedEnabled = !!(document.getElementById('speed-high') && document.getElementById('speed-high').checked);
@@ -13593,6 +13762,106 @@ function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, conf
 
     for (let i = 1; i <= classNumber; i++) {
         const upper = prefix.toUpperCase();
+        const controlInterfaceMarkup = configFieldGroups
+            ? `
+                <div class="card" style="margin-bottom: 15px;">
+                    <div class="card-header">
+                        <h3 class="mb-0">
+                            <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}ControlConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                Control Interface Configuration
+                            </button>
+                        </h3>
+                    </div>
+                    <div id="collapse${upper}ControlConfig${i}" class="collapse">
+                        <div class="card-body">
+                            <div class="card" style="margin-bottom: 15px;">
+                                <div class="card-header">
+                                    <h3 class="mb-0">
+                                        <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}ControlInterface${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                            Control Interface Descriptor
+                                        </button>
+                                    </h3>
+                                </div>
+                                <div id="collapse${upper}ControlInterface${i}" class="collapse">
+                                    <div class="card-body">
+                                        <div id="${prefix}-control-if-fields-${i}"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="${prefix}-config-fields-${i}"></div>
+                            <div class="card" style="margin-bottom: 15px;">
+                                <div class="card-header">
+                                    <h3 class="mb-0">
+                                        <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}Union${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                            Union Functional Descriptor
+                                        </button>
+                                    </h3>
+                                </div>
+                                <div id="collapse${upper}Union${i}" class="collapse">
+                                    <div class="card-body">
+                                        <p class="field-note">Associates the CDC communication and data interfaces; interface numbers are assigned automatically.</p>
+                                    </div>
+                                </div>
+                            </div>
+            `
+            : `
+                <div class="card" style="margin-bottom: 15px;">
+                    <div class="card-header">
+                        <h3 class="mb-0">
+                            <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}Config${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                Communication Interface Configuration
+                            </button>
+                        </h3>
+                    </div>
+                    <div id="collapse${upper}Config${i}" class="collapse">
+                        <div class="card-body">
+                            <div id="${prefix}-config-fields-${i}"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        const controlInterfaceEndMarkup = configFieldGroups
+            ? `
+                        </div>
+                    </div>
+                </div>
+            `
+            : '';
+        const dataInterfaceMarkup = configFieldGroups
+            ? `
+                <div class="card" style="margin-bottom: 15px;">
+                    <div class="card-header">
+                        <h3 class="mb-0">
+                            <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}DataConfig${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                Data Interface Configuration
+                            </button>
+                        </h3>
+                    </div>
+                    <div id="collapse${upper}DataConfig${i}" class="collapse">
+                        <div class="card-body">
+                            <div class="card" style="margin-bottom: 15px;">
+                                <div class="card-header">
+                                    <h3 class="mb-0">
+                                        <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}DataInterface${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
+                                            Data Interface Descriptor
+                                        </button>
+                                    </h3>
+                                </div>
+                                <div id="collapse${upper}DataInterface${i}" class="collapse">
+                                    <div class="card-body">
+                                        <div id="${prefix}-data-if-fields-${i}"></div>
+                                    </div>
+                                </div>
+                            </div>
+            `
+            : '';
+        const dataInterfaceEndMarkup = configFieldGroups
+            ? `
+                        </div>
+                    </div>
+                </div>
+            `
+            : '';
         html += `
             <div class="card">
                 <div class="card-header">
@@ -13604,20 +13873,7 @@ function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, conf
                 </div>
                 <div id="collapse${upper}Instance${i}" class="collapse">
                     <div class="card-body">
-                        <div class="card" style="margin-bottom: 15px;">
-                            <div class="card-header">
-                                <h3 class="mb-0">
-                                    <button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}Config${i}', this)" aria-expanded="false" style="font-size: 0.85em;">
-                                        Communication Interface Configuration
-                                    </button>
-                                </h3>
-                            </div>
-                            <div id="collapse${upper}Config${i}" class="collapse">
-                                <div class="card-body">
-                                    <div id="${prefix}-config-fields-${i}"></div>
-                                </div>
-                            </div>
-                        </div>
+                        ${controlInterfaceMarkup}
 
                         <div class="card" style="margin-bottom: 15px;">
                             <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}Notify${i}', this)" aria-expanded="false" style="font-size: 0.85em;">Notification Endpoint Descriptor</button></h3></div>
@@ -13626,6 +13882,9 @@ function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, conf
                                 <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};"><div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}NotifyHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div><div id="collapse${upper}NotifyHS${i}" class="collapse"><div class="card-body"><div id="${prefix}-notify-hs-fields-${i}"></div></div></div></div>
                             </div></div>
                         </div>
+
+                        ${controlInterfaceEndMarkup}
+                        ${dataInterfaceMarkup}
 
                         <div class="card" style="margin-bottom: 15px;">
                             <div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}BulkIn${i}', this)" aria-expanded="false" style="font-size: 0.85em;">Data Bulk IN Endpoint Descriptor</button></h3></div>
@@ -13642,6 +13901,7 @@ function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, conf
                                 <div class="card endpoint-high-speed-card" style="margin-top: 10px; margin-bottom: 0; display: ${isHighSpeedEnabled ? 'block' : 'none'};"><div class="card-header"><h3 class="mb-0"><button class="btn-collapse collapsed" type="button" onclick="toggleCollapse('collapse${upper}BulkOutHS${i}', this)" aria-expanded="false" style="font-size: 0.7em;">Endpoint - High Speed</button></h3></div><div id="collapse${upper}BulkOutHS${i}" class="collapse"><div class="card-body"><div id="${prefix}-bulk-out-hs-fields-${i}"></div></div></div></div>
                             </div></div>
                         </div>
+                        ${dataInterfaceEndMarkup}
                     </div>
                 </div>
             </div>
@@ -13654,7 +13914,7 @@ function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, conf
     }
 
     for (let i = 1; i <= classNumber; i++) {
-        renderCDCNetworkConfigFields(prefix, configSchema, i);
+        renderCDCNetworkConfigFields(prefix, configSchema, i, configFieldGroups);
         renderCDCNetworkNotifyFieldsFS(prefix, i);
         renderCDCNetworkNotifyFieldsHS(prefix, i);
         renderCDCNetworkBulkInFieldsFS(prefix, i);
@@ -13671,7 +13931,63 @@ function renderCDCRNDISDescriptorFields() {
 }
 
 function renderCDCECMDescriptorFields() {
-    renderCDCNetworkDescriptorFields('ecm', 'CDC ECM', 'ecm-descriptor-fields', CDC_ECM_DESC_SCHEMA, 'ecm');
+    renderCDCNetworkDescriptorFields('ecm', 'CDC ECM', 'ecm-descriptor-fields', CDC_ECM_DESC_SCHEMA, 'ecm', [
+        { id: 'Header', title: 'Header Functional Descriptor', fieldIds: ['ecmBcdCDC'] },
+        {
+            id: 'Ethernet',
+            title: 'Ethernet Functional Descriptor',
+            fieldIds: ['ecmMacStringIndex', 'ecmMaxSegmentSize', 'ecmNumMcFilters', 'ecmNumPowerFilters']
+        }
+    ]);
+
+    const classNumber = parseInt(document.getElementById('class-num-ecm').value) || 1;
+    for (let i = 1; i <= classNumber; i++) {
+        renderECMInterfaceStringFields(i, {
+            fieldIds: ['ecmIInterface', 'ecmInterfaceString'],
+            targetId: `ecm-control-if-fields-${i}`,
+            indexId: `ecm-config-${i}-ecmIInterface`,
+            stringId: `ecm-config-${i}-ecmInterfaceString`,
+            languageId: `ecm-config-${i}-languageIdDisplay`,
+            groupId: `ecm-config-${i}-string-group`,
+            instanceKey: `ecm-config-${i}`
+        });
+        renderECMInterfaceStringFields(i, {
+            fieldIds: ['ecmDataIInterface', 'ecmDataInterfaceString'],
+            targetId: `ecm-data-if-fields-${i}`,
+            indexId: `ecm-config-${i}-ecmDataIInterface`,
+            stringId: `ecm-config-${i}-ecmDataInterfaceString`,
+            languageId: `ecm-config-${i}-data-languageIdDisplay`,
+            groupId: `ecm-config-${i}-data-string-group`,
+            instanceKey: `ecm-config-${i}-data`
+        });
+    }
+}
+
+function renderECMInterfaceStringFields(instanceNum, options) {
+    const fieldsForTemplate = CDC_ECM_DESC_SCHEMA.fields
+        .filter((field) => options.fieldIds.includes(field.id))
+        .map((field) => ({
+            ...field,
+            id: `ecm-config-${instanceNum}-${field.id}`,
+            isSelect: field.type === 'select',
+            inputType: field.type === 'number' ? 'number' : 'text',
+            hasMin: typeof field.min === 'number',
+            hasMax: typeof field.max === 'number'
+        }));
+
+    const target = document.getElementById(options.targetId);
+    if (target) {
+        target.innerHTML = templates.field({ fields: fieldsForTemplate });
+    }
+
+    setupInterfaceStringFieldGroup(
+        options.targetId,
+        options.indexId,
+        options.stringId,
+        options.languageId,
+        options.groupId,
+        options.instanceKey
+    );
 }
 
 function renderAudioDescriptorFields() {

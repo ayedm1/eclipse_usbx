@@ -58,9 +58,12 @@ def test_page_loads_without_errors(page):
 
 def test_class_rows_visibility(page):
     visible = page.evaluate(
-        "['cdc','dfu','hid','msc'].map(c => !document.getElementById('class-' + c).closest('tr').hidden)"
+        "['cdc','dfu','hid','msc','ecm'].map(c => !document.getElementById('class-' + c).closest('tr').hidden)"
     )
-    assert visible == [True, True, True, True]
+    assert visible == [True, True, True, True, True]
+    ecm_row = page.locator("#class-ecm").evaluate("(el) => el.closest('tr').innerText")
+    assert "CDC ECM - Ethernet Control Model" in ecm_row
+    assert page.evaluate("document.getElementById('class-rndis').closest('tr').hidden")
     assert page.evaluate("document.getElementById('class-printer').closest('tr').hidden")
 
 
@@ -91,13 +94,71 @@ def test_dfu_interface_string_defaults(page):
     assert page.locator("#dfu-config-1-languageIdDisplay").count() == 1
 
 
+def test_dfu_descriptors_are_grouped_in_order(page):
+    enable(page, "dfu")
+    descriptor_titles = [
+        title.strip()
+        for title in page.locator(
+            "#collapseDFUInstance1 > .card-body > .card > .card-header button"
+        ).all_text_contents()
+    ]
+    assert descriptor_titles == ["Interface Descriptor", "Functional Descriptor"]
+
+
 def test_hid_descriptor_card_title(page):
     enable(page, "hid")
     assert "HID Descriptor" in page.content()
 
 
+def test_hid_interface_configuration_order(page):
+    enable(page, "hid")
+    child_order = page.locator("#collapseHIDInterfaceConfig1 > .card-body").evaluate(
+        "(el) => [...el.children].map(child => child.id || child.querySelector(':scope > .card-header button')?.innerText.trim() || child.innerText.trim())"
+    )
+    assert child_order[:4] == [
+        "Interface Descriptor",
+        "HID Descriptor",
+        "Endpoint IN Descriptor",
+        "add-endpoint-btn-1",
+    ]
+    assert page.inner_text("#add-endpoint-btn-1").strip() == "+ add endpoint"
+    assert page.locator("#endpoint-out-card-1").is_hidden()
+
+
 def test_cdc_interface_descriptor_card_and_string(page):
     enable(page, "cdc")
+    control_group_titles = [
+        title.strip()
+        for title in page.locator(
+            "#collapseCDCControlConfig1 > .card-body > .card > .card-header button"
+        ).all_text_contents()
+    ]
+    assert control_group_titles == [
+        "Control Interface Descriptor",
+        "Header Functional Descriptor",
+        "Call Management Functional Descriptor",
+        "Abstract Control Management Functional Descriptor",
+        "Union Functional Descriptor",
+        "Notification Endpoint Descriptor",
+    ]
+    data_group_titles = [
+        title.strip()
+        for title in page.locator(
+            "#collapseCDCDataIf1 > .card-body > .card > .card-header button"
+        ).all_text_contents()
+    ]
+    assert data_group_titles == [
+        "Data Interface Descriptor",
+        "Data Bulk IN Endpoint Descriptor",
+        "Data Bulk OUT Endpoint Descriptor",
+    ]
+    assert page.locator("#collapseCDCControlConfig1 #cdc-config-fields-1").count() == 1
+    assert page.locator("#collapseCDCControlConfig1 #cdc-func-header-fields-1").count() == 1
+    assert page.locator("#collapseCDCControlConfig1 #cdc-func-union-fields-1").count() == 1
+    assert page.locator("#collapseCDCControlConfig1 #collapseCDCNotify1").count() == 1
+    assert page.locator("#collapseCDCDataIf1 #cdc-data-if-fields-1").count() == 1
+    assert page.locator("#collapseCDCDataIf1 #collapseCDCBulkIn1").count() == 1
+    assert page.locator("#collapseCDCDataIf1 #collapseCDCBulkOut1").count() == 1
     assert page.locator("#cdc-config-fields-1 #cdc-config-1-cdcIInterface").count() == 1
     assert page.locator("#cdc-func-header-fields-1 #cdc-config-1-cdcBcdCDC").count() == 1
     assert page.locator("#cdc-func-call-mgmt-fields-1 #cdc-config-1-cdcDataInterfaceNumber").count() == 1
@@ -123,6 +184,71 @@ def test_cdc_interface_descriptor_card_and_string(page):
     page.dispatch_event("#cdc-config-1-cdcIInterface", "change")
     assert page.is_enabled("#cdc-config-1-cdcInterfaceString")
     assert page.evaluate("readCDCConfigValues(1).cdcIInterface") == "5"
+
+
+def test_cdc_ecm_configuration_and_generation(page):
+    enable(page, "ecm")
+    control_titles = page.evaluate(
+        """() => {
+            const body = document.querySelector("#collapseECMControlConfig1 > .card-body");
+            return Array.from(body.children).flatMap(child => {
+                const cards = child.id === "ecm-config-fields-1" ? Array.from(child.children) : [child];
+                return cards.map(card => card.querySelector(".card-header button").textContent.trim());
+            });
+        }"""
+    )
+    assert control_titles == [
+        "Control Interface Descriptor",
+        "Header Functional Descriptor",
+        "Ethernet Functional Descriptor",
+        "Union Functional Descriptor",
+        "Notification Endpoint Descriptor",
+    ]
+    data_titles = page.evaluate(
+        """() => Array.from(
+            document.querySelector("#collapseECMDataConfig1 > .card-body").children
+        ).map(card => card.querySelector(".card-header button").textContent.trim())"""
+    )
+    assert data_titles == [
+        "Data Interface Descriptor",
+        "Data Bulk IN Endpoint Descriptor",
+        "Data Bulk OUT Endpoint Descriptor",
+    ]
+    assert page.locator("#collapseECMControlInterface1 #ecm-config-1-ecmIInterface").count() == 1
+    assert page.locator("#collapseECMControlInterface1 #ecm-config-1-ecmInterfaceString").count() == 1
+    assert page.locator("#collapseECMDataInterface1 #ecm-config-1-ecmDataIInterface").count() == 1
+    assert page.locator("#collapseECMDataInterface1 #ecm-config-1-ecmDataInterfaceString").count() == 1
+    assert page.locator("#ecm-config-fields-1 #ecm-config-1-ecmBcdCDC").count() == 1
+    assert page.locator("#ecm-config-fields-1 #ecm-config-1-ecmMacStringIndex").count() == 1
+    assert page.input_value("#ecm-config-1-ecmIInterface") == "0"
+    assert page.input_value("#ecm-config-1-ecmInterfaceString") == "CDC ECM control interface"
+    assert page.locator("#ecm-config-1-languageIdDisplay").input_value() == "0x0409"
+    assert page.is_disabled("#ecm-config-1-ecmInterfaceString")
+    page.fill("#ecm-config-1-ecmIInterface", "5")
+    page.dispatch_event("#ecm-config-1-ecmIInterface", "change")
+    assert page.is_enabled("#ecm-config-1-ecmInterfaceString")
+    assert page.is_enabled("#ecm-config-1-languageIdDisplay")
+    assert page.input_value("#ecm-config-1-ecmDataIInterface") == "0"
+    assert page.input_value("#ecm-config-1-ecmDataInterfaceString") == "CDC ECM data interface"
+    assert page.locator("#ecm-config-1-data-languageIdDisplay").input_value() == "0x0409"
+    assert page.is_disabled("#ecm-config-1-ecmDataInterfaceString")
+    page.fill("#ecm-config-1-ecmDataIInterface", "6")
+    page.dispatch_event("#ecm-config-1-ecmDataIInterface", "change")
+    assert page.is_enabled("#ecm-config-1-ecmDataInterfaceString")
+    assert page.is_enabled("#ecm-config-1-data-languageIdDisplay")
+
+    page.evaluate("generateDescriptor()")
+    generated = json.loads(page.inner_text("#json-array-output"))
+    assert generated["classes"]["ecm"]["instances"][0]["interfaceConfig"]["ecmMacStringIndex"] == 4
+    assert generated["classes"]["ecm"]["instances"][0]["interfaceConfig"]["ecmIInterface"] == 5
+    assert generated["classes"]["ecm"]["instances"][0]["interfaceConfig"]["ecmInterfaceString"] == "CDC ECM control interface"
+    assert generated["classes"]["ecm"]["instances"][0]["interfaceConfig"]["ecmDataIInterface"] == 6
+    assert generated["classes"]["ecm"]["instances"][0]["interfaceConfig"]["ecmDataInterfaceString"] == "CDC ECM data interface"
+    assert "CDC ECM" in page.inner_text("#readable-output")
+    outputs = page.evaluate("['c-array','hex','readable','json-array'].map(t => document.getElementById(t + '-output').textContent).join('\\n')")
+    assert "CDC ECM control interface" in outputs
+    assert "CDC ECM data interface" in outputs
+    assert page.errors == []
 
 
 @pytest.mark.parametrize("template", TEMPLATES, ids=lambda p: p.name)
@@ -281,3 +407,18 @@ def test_msc_interface_string(page):
     assert "04" in hexs
     assert page.evaluate("readMassStorageConfigValues(1).mscIInterface") == 4
     assert page.errors == []
+
+
+def test_msc_interface_configuration_order(page):
+    enable(page, "msc")
+    descriptor_titles = [
+        title.strip()
+        for title in page.locator(
+            "#collapseMSCInterfaceConfig1 > .card-body > .card > .card-header button"
+        ).all_text_contents()
+    ]
+    assert descriptor_titles == [
+        "Interface Descriptor",
+        "Bulk IN Endpoint Descriptor",
+        "Bulk OUT Endpoint Descriptor",
+    ]
