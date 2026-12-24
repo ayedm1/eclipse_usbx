@@ -1013,6 +1013,44 @@ const CDC_ACM_DESC_SCHEMA = {
 const CDC_RNDIS_DESC_SCHEMA = {
     fields: [
         {
+            id: 'rndisIInterface',
+            label: 'Interface String Index (iInterface)',
+            help: 'String index for the CDC RNDIS Control interface, 0 = no string',
+            type: 'number',
+            format: 'number',
+            default: 0,
+            min: 0,
+            max: 255
+        },
+        {
+            id: 'rndisInterfaceString',
+            label: 'Interface String',
+            help: 'String descriptor text for the CDC RNDIS control interface (used when iInterface != 0)',
+            type: 'text',
+            format: 'string',
+            default: 'CDC RNDIS control interface',
+            placeholder: 'e.g., CDC RNDIS control interface'
+        },
+        {
+            id: 'rndisDataIInterface',
+            label: 'Data Interface String Index (iInterface)',
+            help: 'String index for the CDC RNDIS Data interface, 0 = no string',
+            type: 'number',
+            format: 'number',
+            default: 0,
+            min: 0,
+            max: 255
+        },
+        {
+            id: 'rndisDataInterfaceString',
+            label: 'Data Interface String',
+            help: 'String descriptor text for the CDC RNDIS data interface (used when iInterface != 0)',
+            type: 'text',
+            format: 'string',
+            default: 'CDC RNDIS data interface',
+            placeholder: 'e.g., CDC RNDIS data interface'
+        },
+        {
             id: 'rndisBcdCDC',
             label: 'CDC Specification Release (bcdCDC)',
             help: 'CDC specification version in BCD.',
@@ -2681,6 +2719,8 @@ function validateUniqueStringIndexes(values, configValues) {
     registerClassIndexes('class-video', 'class-num-video', readVideoConfigValues, 'videoIInterface', 'iInterface Video');
     registerClassIndexes('class-mtp', 'class-num-mtp', readMTPConfigValues, 'mtpIInterface', 'iInterface MTP');
     registerClassIndexes('class-ptp', 'class-num-ptp', readPTPConfigValues, 'ptpIInterface', 'iInterface PTP');
+    registerClassIndexes('class-rndis', 'class-num-rndis', readRNDISConfigValues, 'rndisIInterface', 'iInterface RNDIS Control');
+    registerClassIndexes('class-rndis', 'class-num-rndis', readRNDISConfigValues, 'rndisDataIInterface', 'iInterface RNDIS Data');
     registerClassIndexes('class-ecm', 'class-num-ecm', readECMConfigValues, 'ecmIInterface', 'iInterface ECM Control');
     registerClassIndexes('class-ecm', 'class-num-ecm', readECMConfigValues, 'ecmMacStringIndex', 'iMACAddress ECM');
     registerClassIndexes('class-ecm', 'class-num-ecm', readECMConfigValues, 'ecmDataIInterface', 'iInterface ECM Data');
@@ -3177,6 +3217,16 @@ function buildActiveStringDescriptors(values, configValues) {
             const v = readCDCConfigValues(i);
             appendIfActive(v.cdcIInterface, v.cdcInterfaceString, `Interface CDC ACM-${i}`, `cdc-config-${i}-languageIdDisplay`);
             appendIfActive(v.cdcDataIInterface, v.cdcDataInterfaceString, `Interface CDC ACM Data-${i}`, `cdc-config-${i}-data-languageIdDisplay`);
+        }
+    }
+
+    const rndisCb = document.getElementById('class-rndis');
+    if (rndisCb && rndisCb.checked) {
+        const n = parseInt((document.getElementById('class-num-rndis') || {}).value) || 1;
+        for (let i = 1; i <= n; i++) {
+            const v = readRNDISConfigValues(i);
+            appendIfActive(v.rndisIInterface, v.rndisInterfaceString, `Interface CDC RNDIS Control-${i}`, `rndis-config-${i}-languageIdDisplay`);
+            appendIfActive(v.rndisDataIInterface, v.rndisDataInterfaceString, `Interface CDC RNDIS Data-${i}`, `rndis-config-${i}-data-languageIdDisplay`);
         }
     }
 
@@ -4470,6 +4520,16 @@ function renderCArray(descriptor, customComments) {
         }
     }
 
+    const rndisCheckboxStr = document.getElementById('class-rndis');
+    if (rndisCheckboxStr && rndisCheckboxStr.checked) {
+        const classNumber = parseInt((document.getElementById('class-num-rndis') || {}).value) || 1;
+        for (let i = 1; i <= classNumber; i++) {
+            const rndisStrValues = readRNDISConfigValues(i);
+            appendInterfaceString(rndisStrValues.rndisIInterface, rndisStrValues.rndisInterfaceString, `Interface CDC RNDIS Control-${i}`, `rndis-config-${i}-languageIdDisplay`);
+            appendInterfaceString(rndisStrValues.rndisDataIInterface, rndisStrValues.rndisDataInterfaceString, `Interface CDC RNDIS Data-${i}`, `rndis-config-${i}-data-languageIdDisplay`);
+        }
+    }
+
     const ecmCheckboxStr = document.getElementById('class-ecm');
     if (ecmCheckboxStr && ecmCheckboxStr.checked) {
         const classNumber = parseInt((document.getElementById('class-num-ecm') || {}).value) || 1;
@@ -5693,7 +5753,9 @@ function buildHighSpeedDescriptor() {
                     tagPrefix: 'RNDIS',
                     includeCallMgmt: true,
                     includeAcm: true,
-                    includeEthernet: false
+                    includeEthernet: false,
+                    controlInterfaceStringIndex: rndisConfig.rndisIInterface,
+                    dataInterfaceStringIndex: rndisConfig.rndisDataIInterface
                 });
             }
         }
@@ -8343,7 +8405,9 @@ function generateDescriptor() {
                     tagPrefix: 'RNDIS',
                     includeCallMgmt: true,
                     includeAcm: true,
-                    includeEthernet: false
+                    includeEthernet: false,
+                    controlInterfaceStringIndex: rndisConfig.rndisIInterface,
+                    dataInterfaceStringIndex: rndisConfig.rndisDataIInterface
                 });
             }
         }
@@ -10441,7 +10505,10 @@ function readCDCNetworkBulkOutValuesHS(prefix, instanceNum) {
 }
 
 function readRNDISConfigValues(instanceNum) {
-    return readCDCNetworkConfigValues('rndis', CDC_RNDIS_DESC_SCHEMA, instanceNum);
+    const values = readCDCNetworkConfigValues('rndis', CDC_RNDIS_DESC_SCHEMA, instanceNum);
+    values.rndisIInterface = parseNumberValue(values.rndisIInterface || 0, { id: 'rndisIInterface', min: 0, max: 255, default: 0 });
+    values.rndisDataIInterface = parseNumberValue(values.rndisDataIInterface || 0, { id: 'rndisDataIInterface', min: 0, max: 255, default: 0 });
+    return values;
 }
 
 function readRNDISNotifyValuesFS(instanceNum) {
@@ -13927,7 +13994,33 @@ function renderCDCNetworkDescriptorFields(classId, classLabel, containerId, conf
 }
 
 function renderCDCRNDISDescriptorFields() {
-    renderCDCNetworkDescriptorFields('rndis', 'CDC RNDIS', 'rndis-descriptor-fields', CDC_RNDIS_DESC_SCHEMA, 'rndis');
+    renderCDCNetworkDescriptorFields('rndis', 'CDC RNDIS', 'rndis-descriptor-fields', CDC_RNDIS_DESC_SCHEMA, 'rndis', [
+        { id: 'Header', title: 'Header Functional Descriptor', fieldIds: ['rndisBcdCDC'] },
+        { id: 'CallMgmt', title: 'Call Management Functional Descriptor', fieldIds: ['rndisCallMgmtCapabilities'] },
+        { id: 'Acm', title: 'Abstract Control Management Functional Descriptor', fieldIds: ['rndisAcmCapabilities'] }
+    ]);
+
+    const classNumber = parseInt(document.getElementById('class-num-rndis').value) || 1;
+    for (let i = 1; i <= classNumber; i++) {
+        renderCDCNetworkInterfaceStringFields('rndis', CDC_RNDIS_DESC_SCHEMA, i, {
+            fieldIds: ['rndisIInterface', 'rndisInterfaceString'],
+            targetId: `rndis-control-if-fields-${i}`,
+            indexId: `rndis-config-${i}-rndisIInterface`,
+            stringId: `rndis-config-${i}-rndisInterfaceString`,
+            languageId: `rndis-config-${i}-languageIdDisplay`,
+            groupId: `rndis-config-${i}-string-group`,
+            instanceKey: `rndis-config-${i}`
+        });
+        renderCDCNetworkInterfaceStringFields('rndis', CDC_RNDIS_DESC_SCHEMA, i, {
+            fieldIds: ['rndisDataIInterface', 'rndisDataInterfaceString'],
+            targetId: `rndis-data-if-fields-${i}`,
+            indexId: `rndis-config-${i}-rndisDataIInterface`,
+            stringId: `rndis-config-${i}-rndisDataInterfaceString`,
+            languageId: `rndis-config-${i}-data-languageIdDisplay`,
+            groupId: `rndis-config-${i}-data-string-group`,
+            instanceKey: `rndis-config-${i}-data`
+        });
+    }
 }
 
 function renderCDCECMDescriptorFields() {
@@ -13942,7 +14035,7 @@ function renderCDCECMDescriptorFields() {
 
     const classNumber = parseInt(document.getElementById('class-num-ecm').value) || 1;
     for (let i = 1; i <= classNumber; i++) {
-        renderECMInterfaceStringFields(i, {
+        renderCDCNetworkInterfaceStringFields('ecm', CDC_ECM_DESC_SCHEMA, i, {
             fieldIds: ['ecmIInterface', 'ecmInterfaceString'],
             targetId: `ecm-control-if-fields-${i}`,
             indexId: `ecm-config-${i}-ecmIInterface`,
@@ -13951,7 +14044,7 @@ function renderCDCECMDescriptorFields() {
             groupId: `ecm-config-${i}-string-group`,
             instanceKey: `ecm-config-${i}`
         });
-        renderECMInterfaceStringFields(i, {
+        renderCDCNetworkInterfaceStringFields('ecm', CDC_ECM_DESC_SCHEMA, i, {
             fieldIds: ['ecmDataIInterface', 'ecmDataInterfaceString'],
             targetId: `ecm-data-if-fields-${i}`,
             indexId: `ecm-config-${i}-ecmDataIInterface`,
@@ -13963,12 +14056,12 @@ function renderCDCECMDescriptorFields() {
     }
 }
 
-function renderECMInterfaceStringFields(instanceNum, options) {
-    const fieldsForTemplate = CDC_ECM_DESC_SCHEMA.fields
+function renderCDCNetworkInterfaceStringFields(prefix, schema, instanceNum, options) {
+    const fieldsForTemplate = schema.fields
         .filter((field) => options.fieldIds.includes(field.id))
         .map((field) => ({
             ...field,
-            id: `ecm-config-${instanceNum}-${field.id}`,
+            id: `${prefix}-config-${instanceNum}-${field.id}`,
             isSelect: field.type === 'select',
             inputType: field.type === 'number' ? 'number' : 'text',
             hasMin: typeof field.min === 'number',

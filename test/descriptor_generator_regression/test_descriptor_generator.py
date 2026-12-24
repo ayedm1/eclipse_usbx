@@ -58,12 +58,12 @@ def test_page_loads_without_errors(page):
 
 def test_class_rows_visibility(page):
     visible = page.evaluate(
-        "['cdc','dfu','hid','msc','ecm'].map(c => !document.getElementById('class-' + c).closest('tr').hidden)"
+        "['cdc','dfu','hid','msc','rndis','ecm'].map(c => !document.getElementById('class-' + c).closest('tr').hidden)"
     )
-    assert visible == [True, True, True, True, True]
+    assert visible == [True, True, True, True, True, True]
     ecm_row = page.locator("#class-ecm").evaluate("(el) => el.closest('tr').innerText")
     assert "CDC ECM - Ethernet Control Model" in ecm_row
-    assert page.evaluate("document.getElementById('class-rndis').closest('tr').hidden")
+    assert page.evaluate("!document.getElementById('class-rndis').closest('tr').hidden")
     assert page.evaluate("document.getElementById('class-printer').closest('tr').hidden")
 
 
@@ -248,6 +248,68 @@ def test_cdc_ecm_configuration_and_generation(page):
     outputs = page.evaluate("['c-array','hex','readable','json-array'].map(t => document.getElementById(t + '-output').textContent).join('\\n')")
     assert "CDC ECM control interface" in outputs
     assert "CDC ECM data interface" in outputs
+    assert page.errors == []
+
+
+def test_cdc_rndis_configuration_and_generation(page):
+    enable(page, "rndis")
+    control_titles = page.evaluate(
+        """() => {
+            const body = document.querySelector("#collapseRNDISControlConfig1 > .card-body");
+            return Array.from(body.children).flatMap(child => {
+                const cards = child.id === "rndis-config-fields-1" ? Array.from(child.children) : [child];
+                return cards.map(card => card.querySelector(".card-header button").textContent.trim());
+            });
+        }"""
+    )
+    assert control_titles == [
+        "Control Interface Descriptor",
+        "Header Functional Descriptor",
+        "Call Management Functional Descriptor",
+        "Abstract Control Management Functional Descriptor",
+        "Union Functional Descriptor",
+        "Notification Endpoint Descriptor",
+    ]
+    data_titles = page.evaluate(
+        """() => Array.from(
+            document.querySelector("#collapseRNDISDataConfig1 > .card-body").children
+        ).map(card => card.querySelector(".card-header button").textContent.trim())"""
+    )
+    assert data_titles == [
+        "Data Interface Descriptor",
+        "Data Bulk IN Endpoint Descriptor",
+        "Data Bulk OUT Endpoint Descriptor",
+    ]
+    assert page.locator("#collapseRNDISControlInterface1 #rndis-config-1-rndisIInterface").count() == 1
+    assert page.locator("#collapseRNDISDataInterface1 #rndis-config-1-rndisDataIInterface").count() == 1
+    assert page.input_value("#rndis-config-1-rndisIInterface") == "0"
+    assert page.input_value("#rndis-config-1-rndisInterfaceString") == "CDC RNDIS control interface"
+    assert page.locator("#rndis-config-1-languageIdDisplay").input_value() == "0x0409"
+    assert page.is_disabled("#rndis-config-1-rndisInterfaceString")
+    assert page.input_value("#rndis-config-1-rndisDataIInterface") == "0"
+    assert page.input_value("#rndis-config-1-rndisDataInterfaceString") == "CDC RNDIS data interface"
+    assert page.locator("#rndis-config-1-data-languageIdDisplay").input_value() == "0x0409"
+    assert page.is_disabled("#rndis-config-1-rndisDataInterfaceString")
+    page.fill("#rndis-config-1-rndisIInterface", "5")
+    page.dispatch_event("#rndis-config-1-rndisIInterface", "change")
+    page.fill("#rndis-config-1-rndisDataIInterface", "6")
+    page.dispatch_event("#rndis-config-1-rndisDataIInterface", "change")
+    assert page.is_enabled("#rndis-config-1-rndisInterfaceString")
+    assert page.is_enabled("#rndis-config-1-languageIdDisplay")
+    assert page.is_enabled("#rndis-config-1-rndisDataInterfaceString")
+    assert page.is_enabled("#rndis-config-1-data-languageIdDisplay")
+
+    page.evaluate("generateDescriptor()")
+    generated = json.loads(page.inner_text("#json-array-output"))
+    assert "rndis" in generated["classes"]
+    interface_config = generated["classes"]["rndis"]["instances"][0]["interfaceConfig"]
+    assert interface_config["rndisIInterface"] == 5
+    assert interface_config["rndisInterfaceString"] == "CDC RNDIS control interface"
+    assert interface_config["rndisDataIInterface"] == 6
+    assert interface_config["rndisDataInterfaceString"] == "CDC RNDIS data interface"
+    outputs = page.evaluate("['c-array','hex','readable','json-array'].map(t => document.getElementById(t + '-output').textContent).join('\\n')")
+    assert "CDC RNDIS control interface" in outputs
+    assert "CDC RNDIS data interface" in outputs
     assert page.errors == []
 
 
